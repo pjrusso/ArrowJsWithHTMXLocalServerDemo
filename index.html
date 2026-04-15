@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTMX + Arrow-JS Demo</title>
+
+  <!--
+    htmx does the server conversation:
+    - hx-get / hx-post make HTTP requests
+    - hx-target chooses where the returned HTML should go
+    - hx-swap controls how that HTML is inserted
+
+    Arrow-JS does local reactive UI work inside the returned fragment.
+  -->
+  <script src="https://unpkg.com/htmx.org@2.0.7"></script>
+
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --panel: #ffffff;
+      --border: #d9dce5;
+      --text: #202330;
+      --muted: #667085;
+      --accent: #2359ff;
+      --accent-soft: #eef3ff;
+      --success-soft: #effcf1;
+      --warning-soft: #fff7e8;
+      --danger-soft: #fff0f0;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.45;
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    h1, h2, h3, h4 { margin-top: 0; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .toolbar,
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .toolbar { margin: 16px 0; }
+
+    button,
+    .button-link {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.soft,
+    .button-link.soft {
+      background: var(--accent-soft);
+      border-color: #cfdcff;
+    }
+
+    input[type="text"],
+    input[type="search"],
+    select {
+      min-width: 220px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #fafbff;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .panel-slot {
+      min-height: 540px;
+    }
+
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: #fbfcff;
+    }
+
+    .flash {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .flash.success { background: var(--success-soft); }
+    .flash.warning { background: var(--warning-soft); }
+    .flash.danger  { background: var(--danger-soft); }
+    .flash.info    { background: var(--accent-soft); }
+    .dismissed     { opacity: 0.4; text-decoration: line-through; }
+
+    .stack > * + * { margin-top: 12px; }
+
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      background: #fff;
+    }
+
+    .results-table th,
+    .results-table td {
+      border: 1px solid var(--border);
+      padding: 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .results-table th { background: #f9faff; }
+
+    .list-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      margin-top: 14px;
+    }
+
+    .list-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      min-height: 280px;
+      background: #fff;
+    }
+
+    .list-box ul {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+
+    .list-box li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      border: 1px solid #eceef5;
+      border-radius: 12px;
+      background: #fcfcff;
+    }
+
+    .move-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      padding-top: 64px;
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    code, pre {
+      font-family: Consolas, monospace;
+      font-size: 13px;
+    }
+
+    pre {
+      background: #f8f9fc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    /* ── Notification animations ── */
+    @keyframes notif-slide-in {
+      0% {
+        opacity: 0;
+        transform: translateX(60px) scale(0.95);
+      }
+      60% {
+        opacity: 1;
+        transform: translateX(-4px) scale(1.02);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes notif-slide-out {
+      0% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+        max-height: 120px;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+      }
+      100% {
+        opacity: 0;
+        transform: translateX(80px) scale(0.9);
+        max-height: 0;
+        margin-bottom: 0;
+        padding: 0 12px;
+      }
+    }
+
+    @keyframes notif-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(35, 89, 255, 0); }
+      50% { box-shadow: 0 0 0 6px rgba(35, 89, 255, 0.15); }
+    }
+
+    .notif-item {
+      animation: notif-slide-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .notif-item.dismissing {
+      animation: notif-slide-out 0.35s ease-in forwards;
+      pointer-events: none;
+    }
+
+    .notif-item:hover {
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .flash { transition: all 0.2s ease; }
+
+    .trigger-area {
+      background: linear-gradient(135deg, #eef3ff 0%, #f6f7fb 100%);
+      border: 2px dashed var(--accent);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .trigger-area h3 {
+      margin: 0 0 10px 0;
+      color: var(--accent);
+    }
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .list-grid { grid-template-columns: 1fr; }
+      .move-buttons {
+        flex-direction: row;
+        padding-top: 0;
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap stack">
+    <section class="card">
+      <h1>HTMX + Arrow-JS: interactive islands without a jQuery tangle</h1>
+      <p>
+        This demo shows a practical split of responsibilities:
+        <strong>htmx handles HTTP + HTML swaps</strong> and
+        <strong>Arrow-JS handles local reactivity inside each swapped fragment</strong>.
+      </p>
+      <p class="muted small">
+        Think of this as an 80% pattern for real ASP.NET Core Razor Pages work:
+        Razor returns HTML fragments, htmx swaps them in, Arrow powers the rich bits.
+      </p>
+
+      <!--
+        These buttons use real htmx requests against the tiny local Python server.
+        The server returns plain HTML fragments from different routes.
+      -->
+      <div class="toolbar">
+        <button class="primary"
+                hx-get="/fragments/search.html"
+                hx-target="#content"
+                hx-swap="innerHTML">
+          Load search fragment
+        </button>
+
+        <button class="soft"
+                hx-get="/fragments/results.html"
+                hx-target="#content"
+                hx-swap="innerHTML">
+          Load results fragment
+        </button>
+
+        <button class="soft"
+                hx-get="/fragments/picker.html"
+                hx-target="#content"
+                hx-swap="innerHTML">
+          Load dual-list fragment
+        </button>
+
+        <button class="soft"
+                hx-get="/fragments/notifications.html"
+                hx-target="#content"
+                hx-swap="innerHTML">
+          Load notifications fragment
+        </button>
+      </div>
+
+      <div class="status small muted" id="requestStatus">
+        No htmx request yet.
+      </div>
+    </section>
+
+    <div class="grid">
+      <main id="content" class="card panel-slot stack">
+        <div class="flash warning">
+          Click one of the buttons above to load a fragment from the server.
+        </div>
+        <p>
+          The fragment HTML is returned by Python, then Arrow-JS enhances the new DOM after htmx swaps it into this panel.
+        </p>
+      </main>
+
+      <aside class="card stack">
+        <section>
+          <h3>What this demonstrates</h3>
+          <ul>
+            <li>Real <code>hx-get</code> requests to a small HTTP server</li>
+            <li>Arrow-JS computed values via <code>reactive(() => ...)</code></li>
+            <li>Arrow-JS watchers via <code>watch(...)</code></li>
+            <li>Template-driven DOM rendering with <code>html</code> tagged templates</li>
+            <li>Timer-driven reactivity with <code>setInterval</code></li>
+            <li>Dynamic CSS class binding in templates</li>
+            <li>Re-initialising client behaviour after each htmx swap</li>
+            <li>A clean line between server work and client work</li>
+          </ul>
+        </section>
+
+        <details>
+          <summary>How to map this to Razor Pages</summary>
+          <div class="small muted stack" style="margin-top: 10px;">
+            <p><strong>index.html</strong> here is the page shell that Razor would normally render.</p>
+            <p><strong>/fragments/search.html</strong>, <strong>/fragments/results.html</strong> and <strong>/fragments/picker.html</strong> stand in for Razor handlers or partial-returning endpoints.</p>
+            <p>Arrow initialisers in <strong>app.js</strong> are the progressive enhancement layer you run after htmx swaps the new HTML into the page.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary>Why not just use jQuery?</summary>
+          <div class="small muted stack" style="margin-top: 10px;">
+            <p>jQuery can do all of this, but state often ends up split between hidden fields, DOM text and event handlers.</p>
+            <p>Arrow gives you explicit local state and template-driven rendering, while htmx keeps server-rendered HTML first-class.</p>
+          </div>
+        </details>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
